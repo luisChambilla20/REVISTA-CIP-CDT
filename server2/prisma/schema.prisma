@@ -1,0 +1,265 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model chapter {
+  chapter_id   Int      @id @default(autoincrement())
+  chapter_name String   @unique
+  users        user[]
+  directives   chapterDirective[]
+}
+
+model userType {
+  user_type_id Int    @id @default(autoincrement())
+  type_name    String @unique
+  users        user[]
+}
+
+model user {
+  user_id       Int              @id @default(autoincrement())
+  email         String           @unique
+  cip           String?          @unique
+  phone         String? 
+  password      String
+  first_name    String
+  last_name     String
+  date_registered DateTime       @default(now())
+  is_active     Boolean          @default(true)
+  country       String
+  orcid         String?           @unique
+  chapter_id    Int?
+  user_type_id  Int?
+
+  chapter       chapter?         @relation(fields: [chapter_id], references: [chapter_id])
+  user_type     userType?        @relation(fields: [user_type_id], references: [user_type_id])
+
+  roles         userRol[]
+  directives    chapterDirective[]
+  committee     committeeMember[]
+  reviews       review[]
+  publications  publicationCollaborator[]
+  auditLogs     auditLog[]
+}
+
+model rol {
+  rol_id   Int        @id @default(autoincrement())
+  rol_type String     @unique
+  users    userRol[]
+}
+
+model userRol {
+  user_id Int
+  rol_id  Int
+
+  user    user @relation(fields: [user_id], references: [user_id])
+  rol     rol  @relation(fields: [rol_id], references: [rol_id])
+
+  @@id([user_id, rol_id])
+}
+
+model committeeType {
+  id     Int               @id @default(autoincrement())
+  name   String            @unique
+  members committeeMember[]
+}
+
+model committeeMember {
+  user_id           Int
+  committee_type_id Int
+  role_name         String?
+
+  user        user           @relation(fields: [user_id], references: [user_id])
+  committee   committeeType  @relation(fields: [committee_type_id], references: [id])
+
+  @@id([user_id, committee_type_id])
+}
+
+model chapterDirective {
+  user_id       Int
+  chapter_id    Int
+  directive_role directiveRole
+
+  user          user    @relation(fields: [user_id], references: [user_id])
+  chapter       chapter @relation(fields: [chapter_id], references: [chapter_id])
+
+  @@id([user_id, chapter_id, directive_role])
+}
+
+enum directiveRole {
+  VICEPRESIDENTE
+  SECRETARIO
+  PRO_SECRETARIO
+  VOCAL_1
+  VOCAL_2
+  VOCAL_3
+  VOCAL_4
+}
+
+model language {
+  lang_id   Int           @id @default(autoincrement())
+  lang_type String
+  publications publication[]
+}
+
+model section {
+  sec_id   Int           @id @default(autoincrement())
+  sec_name String        @unique
+  publications publication[]
+}
+
+model publication {
+  pub_id           Int       @id @default(autoincrement())
+  pub_title        String
+  pub_subtitle     String?
+  pub_summary      String?
+  pub_abstract     String?
+  pub_keywords     String?
+  pub_date_send    DateTime  @default(now())
+  pub_date_post    DateTime?
+  pub_comment      String?
+  pub_doi          String?
+  sec_id           Int?
+  language_lang_id Int
+
+  section  section?  @relation(fields: [sec_id], references: [sec_id])
+  language language  @relation(fields: [language_lang_id], references: [lang_id])
+
+  files        file[]
+  reviews      review[]
+  states       statePublication[]
+  collaborators publicationCollaborator[]
+  issues       issueArticle[]
+}
+
+model file {
+  file_id          Int      @id @default(autoincrement())
+  pub_id           Int?
+  file_origin_name String?
+  file_route       String?
+  file_type        String?
+  file_is_final_post Boolean @default(false)
+  file_date_send   DateTime @default(now())
+
+  publication publication? @relation(fields: [pub_id], references: [pub_id])
+}
+
+model finalJournalIssue {
+  issue_id       Int      @id @default(autoincrement())
+  journal_id     Int?
+  issue_title    String
+  issue_volume   String?
+  issue_number   String?
+  issue_logo_url String?
+  issue_file_url String?
+  issue_date     DateTime @default(now())
+
+  journal   journal?     @relation(fields: [journal_id], references: [journal_id])
+  articles  issueArticle[]
+}
+
+model issueArticle {
+  issue_id   Int
+  pub_id     Int
+  page_start Int
+  page_end   Int
+
+  issue finalJournalIssue @relation(fields: [issue_id], references: [issue_id])
+  publication publication  @relation(fields: [pub_id], references: [pub_id])
+
+  @@id([issue_id, pub_id])
+}
+
+model publicationCollaborator {
+  pub_id Int
+  user_id Int
+  role   roleType
+
+  publication publication @relation(fields: [pub_id], references: [pub_id])
+  user        user        @relation(fields: [user_id], references: [user_id])
+
+  @@id([pub_id, user_id])
+}
+
+enum roleType {
+  AUTOR
+  COAUTOR
+}
+
+model reviewerType {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+  reviews review[]
+}
+
+model review {
+  rev_id            Int      @id @default(autoincrement())
+  pub_id            Int?
+  user_id           Int?
+  reviewer_type_id  Int?
+  review_comment    String?
+  review_calification Int?
+  rev_date_review   DateTime @default(now())
+
+  publication publication? @relation(fields: [pub_id], references: [pub_id])
+  user        user?        @relation(fields: [user_id], references: [user_id])
+  reviewer_type reviewerType? @relation(fields: [reviewer_type_id], references: [id])
+}
+
+model publicationState {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+  states statePublication[]
+}
+
+model statePublication {
+  sp_id         Int      @id @default(autoincrement())
+  pub_id        Int
+  state_id      Int
+  sp_observaciones String?
+  sp_date_state DateTime @default(now())
+
+  publication publication      @relation(fields: [pub_id], references: [pub_id])
+  state       publicationState @relation(fields: [state_id], references: [id])
+}
+
+model auditLog {
+  audit_id        Int      @id @default(autoincrement())
+  user_id         Int
+  table_name      String
+  action_type     auditAction
+  record_id       Int?
+  description     String?
+  old_data        Json?
+  new_data        Json?
+  action_timestamp DateTime @default(now())
+
+  user user @relation(fields: [user_id], references: [user_id])
+}
+
+enum auditAction {
+  INSERT
+  UPDATE
+  DELETE
+}
+
+model journal {
+  journal_id     Int      @id @default(autoincrement())
+  journal_name   String   @unique
+  journal_issn   String?
+  journal_description String?
+  journal_logo_url String?
+  created_at     DateTime @default(now())
+
+  issues finalJournalIssue[]
+}

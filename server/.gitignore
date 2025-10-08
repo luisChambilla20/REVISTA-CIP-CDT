@@ -1,0 +1,10 @@
+
+/generated/prisma
+.env
+/node_modules
+/dist
+/prisma/migrations
+/.vscode
+/generated/prisma
+
+/src/generated/prisma
